@@ -35,7 +35,7 @@ _POLL_TERMINAL_STATES = frozenset({"completed", "failed"})
 def parse_base_url(base_url: str) -> tuple[str, str | None]:
     """Split a ``CORE_API_URL`` value into (HTTP base URL, Unix socket path).
 
-    ``unix:///run/core/api.sock`` gives ``("http://localhost", "/run/core/api.sock")``;
+    ``unix:///run/core/api/api.sock`` gives ``("http://localhost", "/run/core/api/api.sock")``;
     any other value is an HTTP base URL and gives ``(base_url, None)``. The
     socket path must be absolute, so a mistyped ``unix://`` URL fails here
     rather than as a confusing connection error.
@@ -46,7 +46,7 @@ def parse_base_url(base_url: str) -> tuple[str, str | None]:
     if not socket_path.startswith("/"):
         raise ValueError(
             f"CORE_API_URL {base_url!r}: a Unix socket URL needs an absolute "
-            "path, e.g. unix:///run/core/api.sock"
+            "path, e.g. unix:///run/core/api/api.sock"
         )
     return _UNIX_HTTP_BASE, socket_path
 

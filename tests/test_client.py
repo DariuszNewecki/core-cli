@@ -66,20 +66,20 @@ def test_parse_base_url_http_is_unchanged() -> None:
 
 
 def test_parse_base_url_unix_gives_socket_path() -> None:
-    assert client_mod.parse_base_url("unix:///run/core/api.sock") == (
+    assert client_mod.parse_base_url("unix:///run/core/api/api.sock") == (
         "http://localhost",
-        "/run/core/api.sock",
+        "/run/core/api/api.sock",
     )
 
 
 def test_parse_base_url_unix_relative_path_is_refused() -> None:
     with pytest.raises(ValueError, match="absolute path"):
-        client_mod.parse_base_url("unix://run/core/api.sock")
+        client_mod.parse_base_url("unix://run/core/api/api.sock")
 
 
 def test_env_unix_url_selects_socket(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CORE_API_URL", "unix:///run/core/api.sock")
-    assert CoreApiClient().socket_path == "/run/core/api.sock"
+    monkeypatch.setenv("CORE_API_URL", "unix:///run/core/api/api.sock")
+    assert CoreApiClient().socket_path == "/run/core/api/api.sock"
 
 
 async def test_request_travels_over_the_unix_socket(

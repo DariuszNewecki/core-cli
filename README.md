@@ -17,9 +17,12 @@ sync ([which one do I need?](https://dariusznewecki.github.io/CORE/cli-reference
 - A reachable CORE API, which itself needs PostgreSQL and Qdrant. See CORE's
   [getting started](https://dariusznewecki.github.io/CORE/getting-started/).
 
-> **No authentication.** OSS CORE runs in trusted-localhost mode: the API binds to
-> loopback and accepts every request. Anyone who can reach it can approve and execute
-> proposals. Keep it on `127.0.0.1` and do not expose it on a shared network.
+> **No identity over TCP.** CORE's API binds to loopback. A TCP caller is not identified: it
+> can read and use the open routes, and gets 403 on every governor act (approving, rejecting
+> or running a proposal, onboarding a repository). Those need CORE's Unix socket, below, and
+> an account CORE knows as its governor
+> ([Turn on your approvals](https://dariusznewecki.github.io/CORE/getting-started/#turn-on-your-approvals)).
+> Keep the port on `127.0.0.1`.
 
 ## Install
 
@@ -40,7 +43,8 @@ export CORE_API_URL=http://127.0.0.1:8000
 On the machine running CORE, `core` can use CORE's Unix socket instead of TCP. On that socket the kernel tells CORE who is calling; over TCP it cannot:
 
 ```bash
-export CORE_API_URL=unix:///run/core/api.sock
+export CORE_API_URL=unix:///absolute/path/to/CORE/var/run/core-api.sock  # installed by install-core.sh
+export CORE_API_URL=unix:///run/core/api/api.sock                        # separate accounts per role
 ```
 
 ## Use
@@ -74,7 +78,8 @@ Every command, option and default is in the generated
 
 The split between the consumer CLI (`core`) and the operator CLI (`core-admin`) is
 recorded in
-[ADR-146](https://github.com/DariuszNewecki/CORE/blob/main/.specs/decisions/ADR-146-cli-consumer-operator-split.md):
+ADR-146, in CORE's
+[decision record](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md):
 `core` covers operations on the repository CORE governs; `core-admin` covers the CORE
 installation. `tests/test_contract.py` checks every route this client calls against CORE's
 OpenAPI contract.
