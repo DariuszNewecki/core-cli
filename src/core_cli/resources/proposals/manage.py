@@ -272,15 +272,24 @@ async def execute_proposal(
 async def reject_proposal(
     proposal_id: str = typer.Argument(...),
     reason: str = typer.Option(..., "--reason", "-r"),
+    not_a_problem: bool = typer.Option(
+        False,
+        "--not-a-problem",
+        help="The finding itself is wrong: close it and do not report it again.",
+    ),
 ) -> None:
-    """Reject a proposal and prevent its execution.
+    """Reject a proposal; CORE does not propose the same fix again.
 
-    Revival of deferred findings (ADR-010 §7a / ADR-045) now happens
-    on the API side; this command only renders the result.
+    By default the fix is wrong and the finding is real: it goes to the
+    governor inbox with your reason. With --not-a-problem the finding is
+    closed, and the same rule on the same file is not reported again.
     """
+    disposition = "finding_wrong" if not_a_problem else "fix_wrong"
     client = CoreApiClient()
     try:
-        response = await client.reject_proposal(proposal_id, reason=reason)
+        response = await client.reject_proposal(
+            proposal_id, reason=reason, disposition=disposition
+        )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
             console.print(f"[red]Proposal {proposal_id} not found.[/red]")
@@ -291,6 +300,17 @@ async def reject_proposal(
     revived_count = response.get("revived_count", 0)
     if revived_count > 0:
         console.print(
-            f"[cyan]   Revived {revived_count} deferred "
-            f"finding(s) to awaiting_reaudit for sensor adjudication.[/cyan]"
+            f"[cyan]   {revived_count} finding(s) moved to the governor "
+            f"inbox with your reason.[/cyan]"
+        )
+    if not_a_problem and response.get("disposition") != disposition:
+        console.print(
+            "[red]   This CORE is too old for --not-a-problem: the proposal is "
+            "rejected, but the finding is not closed.[/red]"
+        )
+        raise typer.Exit(1)
+    for finding_id in response.get("suppressed_finding_ids", []):
+        console.print(
+            f"[cyan]   Finding {finding_id} closed; it will not be reported "
+            f"again.[/cyan]"
         )

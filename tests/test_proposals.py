@@ -344,9 +344,13 @@ async def test_reject_proposal_success() -> None:
     mock_client = _make_client()
 
     with patch(_MANAGE_CLIENT, return_value=mock_client):
-        await reject_proposal.__wrapped__(proposal_id="abc123", reason="out of scope")
+        await reject_proposal.__wrapped__(
+            proposal_id="abc123", reason="out of scope", not_a_problem=False
+        )
 
-    mock_client.reject_proposal.assert_called_once_with("abc123", reason="out of scope")
+    mock_client.reject_proposal.assert_called_once_with(
+        "abc123", reason="out of scope", disposition="fix_wrong"
+    )
 
 
 async def test_reject_proposal_with_revived_findings() -> None:
@@ -357,9 +361,41 @@ async def test_reject_proposal_with_revived_findings() -> None:
     }
 
     with patch(_MANAGE_CLIENT, return_value=mock_client):
-        await reject_proposal.__wrapped__(proposal_id="abc123", reason="stale")
+        await reject_proposal.__wrapped__(
+            proposal_id="abc123", reason="stale", not_a_problem=False
+        )
 
-    mock_client.reject_proposal.assert_called_once_with("abc123", reason="stale")
+    mock_client.reject_proposal.assert_called_once_with(
+        "abc123", reason="stale", disposition="fix_wrong"
+    )
+
+
+async def test_reject_not_a_problem_closes_the_finding() -> None:
+    mock_client = _make_client()
+    mock_client.reject_proposal.return_value = {
+        "proposal_id": "abc123def456789",
+        "disposition": "finding_wrong",
+        "suppressed_finding_ids": ["f-1"],
+    }
+
+    with patch(_MANAGE_CLIENT, return_value=mock_client):
+        await reject_proposal.__wrapped__(
+            proposal_id="abc123", reason="intended", not_a_problem=True
+        )
+
+    mock_client.reject_proposal.assert_called_once_with(
+        "abc123", reason="intended", disposition="finding_wrong"
+    )
+
+
+async def test_reject_not_a_problem_fails_loudly_on_an_older_core() -> None:
+    """An older CORE ignores the field; the user must not think it worked."""
+    mock_client = _make_client()
+
+    with patch(_MANAGE_CLIENT, return_value=mock_client), pytest.raises(typer.Exit):
+        await reject_proposal.__wrapped__(
+            proposal_id="abc123", reason="intended", not_a_problem=True
+        )
 
 
 async def test_reject_proposal_not_found() -> None:
@@ -368,7 +404,9 @@ async def test_reject_proposal_not_found() -> None:
 
     with patch(_MANAGE_CLIENT, return_value=mock_client):
         with pytest.raises(typer.Exit) as exc_info:
-            await reject_proposal.__wrapped__(proposal_id="missing", reason="n/a")
+            await reject_proposal.__wrapped__(
+                proposal_id="missing", reason="n/a", not_a_problem=False
+            )
 
     assert exc_info.value.exit_code == 1
 
