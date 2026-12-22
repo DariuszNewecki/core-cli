@@ -236,10 +236,14 @@ class CoreApiClient:
         )
 
     # ID: 0e5c0e42-34bd-44c0-848f-62a1c0f78037
-    async def reject_proposal(self, proposal_id: str, reason: str) -> dict:
-        """POST /v1/proposals/{proposal_id}/reject."""
+    async def reject_proposal(
+        self, proposal_id: str, reason: str, disposition: str = "fix_wrong"
+    ) -> dict:
+        """POST /v1/proposals/{proposal_id}/reject: `fix_wrong` or `finding_wrong`."""
         return await self._request(
-            "POST", f"/v1/proposals/{proposal_id}/reject", json={"reason": reason}
+            "POST",
+            f"/v1/proposals/{proposal_id}/reject",
+            json={"reason": reason, "disposition": disposition},
         )
 
     # ID: bef4a752-8d94-4d20-89e3-fc1ba79899d9
