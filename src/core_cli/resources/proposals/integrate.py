@@ -8,13 +8,10 @@ tree of the repository it governs.
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
-
-
-console = Console()
+from core_cli.output import console
 
 
 @core_command(dangerous=True)

@@ -6,16 +6,14 @@ from __future__ import annotations
 import logging
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render, styled
 
 
 logger = logging.getLogger(__name__)
-
-console = Console()
 
 _DEFAULT_LIMIT = 20
 
@@ -39,12 +37,13 @@ async def list_delegated(
         console.print("[green]Lane is empty — no delegated findings.[/green]")
         return
 
-    table = Table(title=f"Assisted Lane — delegated findings ({response['count']})")
+    title = render("Assisted Lane — delegated findings ({})", response["count"])
+    table = Table(title=title)
     table.add_column("ID", style="cyan", no_wrap=True)
     table.add_column("Subject", style="white")
     table.add_column("Created", style="dim")
     for f in findings:
         fid = f["id"] if full_ids else f["id"][:8]
         created = (f.get("created_at") or "")[:19].replace("T", " ")
-        table.add_row(fid, f.get("subject", ""), created)
-    console.print(table)
+        table.add_row(styled(fid), styled(f.get("subject", "")), styled(created))
+    console.show(table)

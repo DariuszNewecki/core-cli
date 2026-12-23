@@ -4,16 +4,15 @@ from __future__ import annotations
 import logging
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
 
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 async def _run_and_poll(fix_id: str, *, write: bool) -> None:
@@ -21,11 +20,11 @@ async def _run_and_poll(fix_id: str, *, write: bool) -> None:
     initial = await client.run_fix(fix_id, write=write)
     run_id = initial.get("run_id")
     if not run_id:
-        console.print(f"[red]{fix_id} failed to dispatch: {initial}[/red]")
+        console.print("[red]{} failed to dispatch: {}[/red]", fix_id, initial)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
-        console.print(f"[red]{fix_id} failed: {final.get('error') or final}[/red]")
+        console.print("[red]{} failed: {}[/red]", fix_id, final.get("error") or final)
         raise typer.Exit(1)
 
 
@@ -43,7 +42,9 @@ async def format_command(
     Defaults to dry-run mode. Use --write to apply changes.
     """
     mode = "Applying" if write else "Checking"
-    console.print(f"[bold cyan]✨ {mode} code formatting (Black + Ruff)...[/bold cyan]")
+    console.print(
+        "[bold cyan]✨ {} code formatting (Black + Ruff)...[/bold cyan]", mode
+    )
     await _run_and_poll("fix.format", write=write)
     if not write:
         console.print("[yellow]💡 Run with --write to apply these changes.[/yellow]")

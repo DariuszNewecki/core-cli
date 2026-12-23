@@ -7,16 +7,15 @@ from datetime import datetime
 
 import httpx
 import typer
-from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render, styled
 
 
 logger = logging.getLogger(__name__)
-
-console = Console()
 
 _DEFAULT_LIMIT = 20
 
@@ -32,7 +31,7 @@ _STATUS_COLORS: dict[str, str] = {
 _RISK_COLORS: dict[str, str] = {"safe": "green", "moderate": "yellow", "high": "red"}
 
 
-def _render_list_table(proposals: list[dict], title: str) -> Table:
+def _render_list_table(proposals: list[dict], title: Text, full_ids: bool) -> Table:
     table = Table(title=title)
     table.add_column("ID", style="cyan", no_wrap=True)
     table.add_column("Goal", style="white")
@@ -42,18 +41,16 @@ def _render_list_table(proposals: list[dict], title: str) -> Table:
     table.add_column("Created", style="dim")
     for p in proposals:
         status = p["status"]
-        s_color = _STATUS_COLORS.get(status, "white")
         risk_level = p["risk"]["overall_risk"] if p.get("risk") else "unknown"
-        r_color = _RISK_COLORS.get(risk_level, "white")
         created = datetime.fromisoformat(p["created_at"]).strftime("%Y-%m-%d %H:%M")
         goal = p.get("goal") or ""
         table.add_row(
-            p["proposal_id"][:8] + "...",
-            goal[:50] + ("..." if len(goal) > 50 else ""),
-            f"[{s_color}]{status}[/{s_color}]",
-            str(len(p.get("actions", []))),
-            f"[{r_color}]{risk_level}[/{r_color}]",
-            created,
+            styled(p["proposal_id"] if full_ids else p["proposal_id"][:8] + "..."),
+            styled(goal[:50] + ("..." if len(goal) > 50 else "")),
+            styled(status, _STATUS_COLORS.get(status, "white")),
+            styled(len(p.get("actions", []))),
+            styled(risk_level, _RISK_COLORS.get(risk_level, "white")),
+            styled(created),
         )
     return table
 
@@ -78,38 +75,14 @@ async def list_proposals(
         response = await client.list_proposals(status=status or None, limit=limit)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 400:
-            console.print(f"[red]Invalid status: {status}[/red]")
+            console.print("[red]Invalid status: {}[/red]", status)
             return
         raise
 
     proposals = response["proposals"]
-    title = f"Proposals ({status})" if status else "Recent Proposals"
+    title = render("Proposals ({})", status) if status else render("Recent Proposals")
 
     if not proposals:
         console.print("[yellow]No proposals found.[/yellow]")
-    elif full_ids:
-        table = Table(title=title)
-        table.add_column("ID", style="cyan", no_wrap=True)
-        table.add_column("Goal", style="white")
-        table.add_column("Status", style="bold")
-        table.add_column("Actions", justify="center")
-        table.add_column("Risk", justify="center")
-        table.add_column("Created", style="dim")
-        for p in proposals:
-            s = p["status"]
-            s_color = _STATUS_COLORS.get(s, "white")
-            risk_level = p["risk"]["overall_risk"] if p.get("risk") else "unknown"
-            r_color = _RISK_COLORS.get(risk_level, "white")
-            created = datetime.fromisoformat(p["created_at"]).strftime("%Y-%m-%d %H:%M")
-            goal = p.get("goal") or ""
-            table.add_row(
-                p["proposal_id"],
-                goal[:50] + ("..." if len(goal) > 50 else ""),
-                f"[{s_color}]{s}[/{s_color}]",
-                str(len(p.get("actions", []))),
-                f"[{r_color}]{risk_level}[/{r_color}]",
-                created,
-            )
-        console.print(table)
     else:
-        console.print(_render_list_table(proposals, title))
+        console.show(_render_list_table(proposals, title, full_ids))

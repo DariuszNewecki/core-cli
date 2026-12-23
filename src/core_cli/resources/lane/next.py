@@ -6,16 +6,15 @@ from __future__ import annotations
 import logging
 
 import httpx
-from rich.console import Console
 from rich.panel import Panel
+from rich.text import Text
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render
 
 
 logger = logging.getLogger(__name__)
-
-console = Console()
 
 
 @core_command(dangerous=False)
@@ -48,34 +47,39 @@ async def next_finding() -> None:
     created = (finding.get("created_at") or "")[:19].replace("T", " ")
 
     lines = [
-        f"[bold]ID[/bold]       {finding['id']}",
-        f"[bold]Subject[/bold]  {finding.get('subject', '')}",
-        f"[bold]Rule[/bold]     [cyan]{rule}[/cyan]",
-        f"[bold]File[/bold]     {file}",
-        f"[bold]Created[/bold]  {created}",
+        render("[bold]ID[/bold]       {}", finding["id"]),
+        render("[bold]Subject[/bold]  {}", finding.get("subject", "")),
+        render("[bold]Rule[/bold]     [cyan]{}[/cyan]", rule),
+        render("[bold]File[/bold]     {}", file),
+        render("[bold]Created[/bold]  {}", created),
     ]
     if claimed_by:
-        lines.append(f"[bold]Claimed[/bold]  [yellow]{claimed_by}[/yellow]")
+        lines.append(render("[bold]Claimed[/bold]  [yellow]{}[/yellow]", claimed_by))
     if message:
-        lines.append(f"\n{message}")
+        lines.append(render("\n{}", message))
 
     # #653 context bundle — why the rule exists + the remediation hint.
     if rule_info.get("in_registry") is False:
         lines.append(
-            "\n[yellow]⚠ This rule id is not in the active registry[/yellow] — "
-            "likely renamed/retired (cf. #657). This finding should be "
-            "[bold]resolved[/bold], not worked: no fix can clear a dead rule id."
+            render(
+                "\n[yellow]⚠ This rule id is not in the active registry[/yellow] — "
+                "likely renamed/retired (cf. #657). This finding should be "
+                "[bold]resolved[/bold], not worked: no fix can clear a dead rule id."
+            )
         )
     if rule_info.get("rationale"):
-        lines.append(f"\n[bold]Why this rule[/bold]\n{rule_info['rationale']}")
+        lines.append(render("\n[bold]Why this rule[/bold]\n{}", rule_info["rationale"]))
     if remediation.get("description"):
         status = remediation.get("status") or ""
-        suffix = f" [dim]({status})[/dim]" if status else ""
         lines.append(
-            f"\n[bold]Remediation guidance[/bold]{suffix}\n{remediation['description']}"
+            render(
+                "\n[bold]Remediation guidance[/bold]{}\n{}",
+                render(" [dim]({})[/dim]", status) if status else "",
+                remediation["description"],
+            )
         )
 
-    console.print(Panel("\n".join(lines), title="Assisted Lane — next finding"))
+    console.show(Panel(Text("\n").join(lines), title="Assisted Lane — next finding"))
     console.print(
         "[dim]Claim it with `core lane claim <id> --agent <you>`, then "
         "propose a fix with `core lane propose <id> --patch <file>`.[/dim]"

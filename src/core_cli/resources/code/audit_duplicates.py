@@ -2,15 +2,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("audit-duplicates")
@@ -27,11 +24,11 @@ async def audit_duplicates_cmd(
     result = await client.inspect.analysis_duplicates(threshold=threshold)
     if result.get("ok"):
         console.print(
-            f"[green]✓ Duplicates scan complete (threshold={threshold}).[/green]"
+            "[green]✓ Duplicates scan complete (threshold={}).[/green]", threshold
         )
         note = result.get("note", "")
         if note:
-            console.print(f"[dim]{note}[/dim]")
+            console.print("[dim]{}[/dim]", note)
     else:
-        console.print(f"[red]✗ Duplicates scan failed: {result.get('error')}[/red]")
+        console.print("[red]✗ Duplicates scan failed: {}[/red]", result.get("error"))
         raise typer.Exit(1)

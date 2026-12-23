@@ -1,14 +1,11 @@
 # src/cli/resources/code/lint.py
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, styled
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("lint")
@@ -21,17 +18,17 @@ async def lint_command() -> None:
     result = await client.lint()
 
     if result.get("error"):
-        console.print(f"[red]Lint failed: {result['error']}[/red]")
+        console.print("[red]Lint failed: {}[/red]", result["error"])
         raise typer.Exit(1)
 
     for tool_name, tool_result in result.get("tools", {}).items():
         rc = tool_result["returncode"]
-        marker = "[green]✓[/green]" if rc == 0 else "[red]✗[/red]"
-        console.print(f"{marker} {tool_name} (returncode={rc})")
+        marker = styled("✓", "green") if rc == 0 else styled("✗", "red")
+        console.print("{} {} (returncode={})", marker, tool_name, rc)
         if tool_result.get("stdout"):
-            console.print(tool_result["stdout"], highlight=False, end="")
+            console.print("{}", tool_result["stdout"], end="")
         if tool_result.get("stderr"):
-            console.print(tool_result["stderr"], highlight=False, end="")
+            console.print("{}", tool_result["stderr"], end="")
 
     if not result.get("ok"):
         raise typer.Exit(1)

@@ -5,15 +5,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("fix-ids")
@@ -31,15 +28,15 @@ async def fix_ids_command(
     Pass --write to apply changes (default is dry-run).
     """
     mode = "WRITE" if write else "DRY-RUN"
-    console.print(f"[bold cyan]Fixing symbol IDs ({mode})...[/bold cyan]")
+    console.print("[bold cyan]Fixing symbol IDs ({})...[/bold cyan]", mode)
     client = CoreApiClient()
     result = await client.run_fix("fix.ids", write=write)
     run_id = result.get("run_id")
     if not run_id:
-        console.print(f"[red]fix.ids failed to dispatch: {result}[/red]")
+        console.print("[red]fix.ids failed to dispatch: {}[/red]", result)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
-        console.print(f"[red]fix.ids failed: {final.get('error') or final}[/red]")
+        console.print("[red]fix.ids failed: {}[/red]", final.get("error") or final)
         raise typer.Exit(1)
     console.print("[green]✓ fix.ids completed.[/green]")

@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import httpx
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
-
-
-console = Console()
+from core_cli.output import console
 
 
 def _parse_action_options(action_strs: list[str]) -> list[dict]:
@@ -55,7 +52,7 @@ async def create_proposal(
 
     Validates the plan and performs an initial risk assessment.
     """
-    console.print(f"[bold cyan]📝 Crafting Proposal:[/bold cyan] {goal}")
+    console.print("[bold cyan]📝 Crafting Proposal:[/bold cyan] {}", goal)
     proposal_actions = _parse_action_options(actions)
     if not proposal_actions:
         console.print(
@@ -76,24 +73,25 @@ async def create_proposal(
             detail = exc.response.json().get("detail", exc.response.text)
         except ValueError:
             detail = exc.response.text
-        console.print(f"[red]Proposal creation failed: {detail}[/red]")
+        console.print("[red]Proposal creation failed: {}[/red]", detail)
         raise typer.Exit(1) from exc
 
     proposal = response["proposal"]
     risk_level = proposal["risk"]["overall_risk"] if proposal.get("risk") else "unknown"
-    console.print(f"Risk Tier: [bold]{risk_level.upper()}[/bold]")
+    console.print("Risk Tier: [bold]{}[/bold]", risk_level.upper())
 
     if not write:
         console.print(
             "[yellow]⚠️  DRY RUN MODE — No changes made. "
             "Use --write to persist.[/yellow]"
         )
-        console.print(f"[dim]Proposal goal: {proposal['goal']}[/dim]")
+        console.print("[dim]Proposal goal: {}[/dim]", proposal["goal"])
         return
 
     console.print(
-        f"[green]✅ Proposal created: [bold]{proposal['proposal_id']}[/bold][/green]"
+        "[green]✅ Proposal created: [bold]{}[/bold][/green]", proposal["proposal_id"]
     )
     console.print(
-        f"[dim]Run 'core proposals approve {proposal['proposal_id']}' to authorize.[/dim]"
+        "[dim]Run 'core proposals approve {}' to authorize.[/dim]",
+        proposal["proposal_id"],
     )

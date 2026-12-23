@@ -7,15 +7,13 @@ import logging
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, styled
 
 
 logger = logging.getLogger(__name__)
-
-console = Console()
 
 _VALIDATE_ACTION = "assisted.validate_diff"
 
@@ -68,7 +66,7 @@ async def propose(
 
     # 2. Validate the diff in a hermetic worktree via the general action-run
     #    surface (decoupled from this command's process).
-    console.print(f"[dim]Validating diff against rule [cyan]{rule}[/cyan]…[/dim]")
+    console.print("[dim]Validating diff against rule [cyan]{}[/cyan]…[/dim]", rule)
     run = await client.run_fix(
         _VALIDATE_ACTION,
         params={
@@ -92,14 +90,14 @@ async def propose(
                 "[yellow]This finding's fix modifies a graph-dependent audit "
                 "engine — the assisted lane cannot validate it.[/yellow]"
             )
-            console.print(f"  [dim]{data.get('error', '')}[/dim]")
+            console.print("  [dim]{}[/dim]", data.get("error", ""))
             raise typer.Exit(code=1)
         console.print("[red]Validation failed — diff is not approvable.[/red]")
         for check, passed in (data.get("validation_results") or {}).items():
-            mark = "[green]✓[/green]" if passed else "[red]✗[/red]"
-            console.print(f"  {mark} {check}")
+            mark = styled("✓", "green") if passed else styled("✗", "red")
+            console.print("  {} {}", mark, check)
         if data.get("error"):
-            console.print(f"  [red]{data['error']}[/red]")
+            console.print("  [red]{}[/red]", data["error"])
         raise typer.Exit(code=1)
 
     # 3. Ingest the validated diff as a governed, human-gated proposal. The
@@ -109,9 +107,9 @@ async def propose(
     )
     files = proposed.get("scope_files", [])
     console.print(
-        f"[green]Validated and proposed.[/green] Proposal "
-        f"[cyan]{proposed['proposal_id']}[/cyan] "
-        f"({len(files)} file(s)) is awaiting your approval."
+        "[green]Validated and proposed.[/green] Proposal [cyan]{}[/cyan] ({} file(s)) is awaiting your approval.",
+        proposed["proposal_id"],
+        len(files),
     )
     console.print(
         "[dim]Review and approve with `core proposals approve <proposal-id>`.[/dim]"

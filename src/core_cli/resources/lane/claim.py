@@ -7,15 +7,13 @@ import logging
 
 import httpx
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 
 logger = logging.getLogger(__name__)
-
-console = Console()
 
 
 @core_command(dangerous=False)
@@ -38,11 +36,12 @@ async def claim(
         await client.lane.claim(finding_id, agent=agent)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            console.print(f"[red]Not a live delegated lane item:[/red] {finding_id}")
+            console.print("[red]Not a live delegated lane item:[/red] {}", finding_id)
             raise typer.Exit(code=1) from exc
         raise
 
     console.print(
-        f"[green]Claimed.[/green] Finding [cyan]{finding_id}[/cyan] is now marked "
-        f"in-progress by [yellow]{agent}[/yellow]."
+        "[green]Claimed.[/green] Finding [cyan]{}[/cyan] is now marked in-progress by [yellow]{}[/yellow].",
+        finding_id,
+        agent,
     )
