@@ -4,16 +4,13 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render, styled
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("bridges")
@@ -41,23 +38,23 @@ async def list_bridges_cmd(
     result = await client.inspect.analysis_bridges(consuming=consuming)
 
     if not result.get("available"):
-        console.print(f"[red]✗ Bridges unavailable: {result.get('error')}[/red]")
+        console.print("[red]✗ Bridges unavailable: {}[/red]", result.get("error"))
         raise typer.Exit(1)
 
     bridges = result.get("bridges", [])
     if not bridges:
         if consuming:
             console.print(
-                f"[yellow]No bridges found consuming type '{consuming}'.[/yellow]"
+                "[yellow]No bridges found consuming type '{}'.[/yellow]", consuming
             )
         else:
             console.print("[yellow]No bridge declarations found.[/yellow]")
         return
 
     title = (
-        f"Architecture Bridges (consuming '{consuming}')"
+        render("Architecture Bridges (consuming '{}')", consuming)
         if consuming
-        else "Architecture Bridges"
+        else render("Architecture Bridges")
     )
     table = Table(title=title, header_style="bold cyan", show_lines=True)
     table.add_column("ID", style="cyan", no_wrap=True)
@@ -75,7 +72,7 @@ async def list_bridges_cmd(
         attribution = (
             f"{attr_mechanism} → {attr_field}" if attr_field else attr_mechanism
         )
-        table.add_row(
+        row = [
             bridge.get("id", ""),
             bridge.get("bridge_class", ""),
             bridge.get("bridge_layer", ""),
@@ -83,6 +80,7 @@ async def list_bridges_cmd(
             bridge.get("sink_target", ""),
             attribution,
             ", ".join(bridge.get("authority_adrs", [])),
-        )
+        ]
+        table.add_row(*[styled(value) for value in row])
 
-    console.print(table)
+    console.show(table)

@@ -2,16 +2,15 @@
 import logging
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
 
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @app.command("fix-atomic")
@@ -31,13 +30,13 @@ async def fix_atomic_cmd(
     initial = await client.run_fix("fix.atomic_actions", write=write)
     run_id = initial.get("run_id")
     if not run_id:
-        console.print(f"[red]fix.atomic_actions failed to dispatch: {initial}[/red]")
+        console.print("[red]fix.atomic_actions failed to dispatch: {}[/red]", initial)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") == "completed":
         console.print("[green]✓ fix.atomic_actions completed.[/green]")
         return
     console.print(
-        f"[red]fix.atomic_actions failed: {final.get('error') or final}[/red]"
+        "[red]fix.atomic_actions failed: {}[/red]", final.get("error") or final
     )
     raise typer.Exit(1)

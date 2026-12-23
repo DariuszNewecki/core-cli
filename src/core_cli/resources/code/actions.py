@@ -1,17 +1,16 @@
 # src/cli/resources/code/actions.py
 import logging
 
-from rich.console import Console
 from rich.table import Table
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, styled
 
 from .hub import app
 
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @app.command("actions")
@@ -32,9 +31,9 @@ async def list_actions_cmd() -> None:
     table.add_column("Description")
     for action in sorted(actions, key=lambda a: a.get("action_id", "")):
         table.add_row(
-            action.get("action_id", ""),
-            action.get("category", ""),
-            action.get("impact_level", ""),
-            action.get("description", ""),
+            styled(action.get("action_id", "")),
+            styled(action.get("category", "")),
+            styled(action.get("impact_level", "")),
+            styled(action.get("description", "")),
         )
-    console.print(table)
+    console.show(table)

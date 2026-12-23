@@ -16,18 +16,16 @@ from collections.abc import Callable
 from typing import Any
 
 import typer
-from rich.console import Console
-from rich.markup import escape
 
-
-console = Console()
+from core_cli.output import console
 
 
 def _confirm(message: str) -> bool:
     if not sys.stdin.isatty():
         console.print(
-            f"{message}\n[yellow]No interactive terminal — cancelled. Run it from "
-            "a terminal to confirm.[/yellow]"
+            "{}\n[yellow]No interactive terminal — cancelled. Run it from "
+            "a terminal to confirm.[/yellow]",
+            message,
         )
         return False
     return typer.confirm(message, default=False)
@@ -67,8 +65,9 @@ def core_command(
                 raise
             except Exception as exc:
                 console.print(
-                    "\n[bold red]❌ Command failed:[/bold red]\n   "
-                    + escape(f"{type(exc).__name__}: {exc}")
+                    "\n[bold red]❌ Command failed:[/bold red]\n   {}: {}",
+                    type(exc).__name__,
+                    exc,
                 )
                 raise typer.Exit(1) from exc
 

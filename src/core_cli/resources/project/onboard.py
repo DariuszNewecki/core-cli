@@ -7,15 +7,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from . import app
-
-
-console = Console()
 
 
 @app.command("onboard")
@@ -66,14 +63,16 @@ async def onboard_project(
         mode_label = "Previewing onboarding for"
 
     console.print(
-        f"[bold cyan]{mode_label} repository (Phase A — machinery floor):[/bold cyan] {path}"
+        "[bold cyan]{} repository (Phase A — machinery floor):[/bold cyan] {}",
+        mode_label,
+        path,
     )
 
     client = CoreApiClient()
     try:
         result = await client.project.onboard(str(path), write=write, stage=stage)
     except Exception as exc:
-        console.print(f"[red]Onboard failed: {exc}[/red]")
+        console.print("[red]Onboard failed: {}[/red]", exc)
         raise typer.Exit(1) from exc
 
     mode = result.get("mode", "dry-run")
@@ -81,14 +80,14 @@ async def onboard_project(
 
     if stage_dir:
         console.print(
-            f"\n[bold green]Staged to[/bold green] {stage_dir}/.intent\n"
-            f"[dim]Inspect, then run:[/dim]  "
-            f"[bold]core project promote {path}[/bold]"
+            "\n[bold green]Staged to[/bold green] {}/.intent\n[dim]Inspect, then run:[/dim]  [bold]core project promote {}[/bold]",
+            stage_dir,
+            path,
         )
     elif mode == "dry-run":
         console.print("[yellow]DRY-RUN complete. Pass --write to apply.[/yellow]")
     else:
-        console.print(f"[green]Onboarding complete ({mode}).[/green]")
+        console.print("[green]Onboarding complete ({}).[/green]", mode)
 
 
 @app.command("promote")
@@ -109,11 +108,11 @@ async def promote_onboard(
     # Same reasoning as onboard_project: resolve before sending over HTTP.
     path = path.resolve()
 
-    console.print(f"[bold cyan]Promoting staged onboard to:[/bold cyan] {path}")
+    console.print("[bold cyan]Promoting staged onboard to:[/bold cyan] {}", path)
     client = CoreApiClient()
     try:
         await client.project.promote(str(path))
     except Exception as exc:
-        console.print(f"[red]Promote failed: {exc}[/red]")
+        console.print("[red]Promote failed: {}[/red]", exc)
         raise typer.Exit(1) from exc
-    console.print(f"[bold green]Promoted to[/bold green] {path / '.intent'}")
+    console.print("[bold green]Promoted to[/bold green] {}", path / ".intent")

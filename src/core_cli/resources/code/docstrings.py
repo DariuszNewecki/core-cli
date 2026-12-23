@@ -2,15 +2,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("docstrings")
@@ -33,12 +30,12 @@ async def fix_docstrings_command(
     )
     run_id = initial.get("run_id")
     if not run_id:
-        console.print(f"[red]fix.docstrings failed to dispatch: {initial}[/red]")
+        console.print("[red]fix.docstrings failed to dispatch: {}[/red]", initial)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
         console.print(
-            f"[red]fix.docstrings failed: {final.get('error') or final}[/red]"
+            "[red]fix.docstrings failed: {}[/red]", final.get("error") or final
         )
         raise typer.Exit(1)
     console.print("[green]✓ fix.docstrings completed.[/green]")

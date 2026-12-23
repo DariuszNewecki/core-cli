@@ -5,15 +5,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("query")
@@ -38,14 +35,14 @@ async def query_vectors(
         core vectors query "file access rules"
         core vectors query "atomic actions" --collection patterns --limit 3
     """
-    console.print(f"[bold cyan]Querying {collection}[/bold cyan]")
-    console.print(f"Query: {query}")
+    console.print("[bold cyan]Querying {}[/bold cyan]", collection)
+    console.print("Query: {}", query)
     console.print()
     client = CoreApiClient()
     try:
         result = await client.vectors.query(query, collection=collection, limit=limit)
     except Exception as exc:
-        console.print(f"[red]Error: {exc}[/red]")
+        console.print("[red]Error: {}[/red]", exc)
         raise typer.Exit(1) from exc
 
     results = result.get("results", [])
@@ -53,7 +50,7 @@ async def query_vectors(
         console.print("[yellow]No results found[/yellow]")
         return
 
-    console.print(f"[bold]Top {len(results)} results:[/bold]")
+    console.print("[bold]Top {} results:[/bold]", len(results))
     console.print("")
     for i, hit in enumerate(results, 1):
         score = hit.get("score", 0.0)
@@ -61,6 +58,8 @@ async def query_vectors(
         content = payload.get("content") or payload.get("text") or ""
         doc_id = payload.get("doc_id") or payload.get("chunk_id") or "Unknown"
         content_preview = content[:200] if content else "[No content available]"
-        console.print(f"[bold cyan]{i}. {doc_id}[/bold cyan] (score: {score:.4f})")
-        console.print(f"   {content_preview}...")
+        console.print(
+            "[bold cyan]{}. {}[/bold cyan] (score: {})", i, doc_id, f"{score:.4f}"
+        )
+        console.print("   {}...", content_preview)
         console.print("")

@@ -5,15 +5,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("resolve-duplicates")
@@ -29,17 +26,17 @@ async def resolve_symbol_duplicates(
     Pass --write to apply changes (default is dry-run).
     """
     mode = "RESOLVING" if write else "ANALYZING"
-    console.print(f"[bold cyan]{mode} duplicate ID collisions...[/bold cyan]")
+    console.print("[bold cyan]{} duplicate ID collisions...[/bold cyan]", mode)
     client = CoreApiClient()
     result = await client.run_fix("fix.duplicate_ids", write=write)
     run_id = result.get("run_id")
     if not run_id:
-        console.print(f"[red]fix.duplicate_ids failed to dispatch: {result}[/red]")
+        console.print("[red]fix.duplicate_ids failed to dispatch: {}[/red]", result)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
         console.print(
-            f"[red]fix.duplicate_ids failed: {final.get('error') or final}[/red]"
+            "[red]fix.duplicate_ids failed: {}[/red]", final.get("error") or final
         )
         raise typer.Exit(1)
     console.print("[green]✓ fix.duplicate_ids completed.[/green]")

@@ -10,15 +10,12 @@ moves server-side; this module only dispatches and renders.
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("baseline")
@@ -36,12 +33,12 @@ async def code_baseline_cmd(
     """
     _ = ctx
     client = CoreApiClient()
-    console.print(f"[bold cyan]Creating integrity baseline: {label}...[/bold cyan]")
+    console.print("[bold cyan]Creating integrity baseline: {}...[/bold cyan]", label)
     result = await client.baseline(label=label)
     path = result.get("path")
     files_hashed = result.get("files_hashed", 0)
     console.print(
-        f"[bold green]Baseline stored at: {path} ({files_hashed} files)[/bold green]"
+        "[bold green]Baseline stored at: {} ({} files)[/bold green]", path, files_hashed
     )
 
 
@@ -61,7 +58,7 @@ async def code_verify_cmd(
     _ = ctx
     client = CoreApiClient()
     console.print(
-        f"[bold cyan]Verifying code integrity against baseline: {label}...[/bold cyan]"
+        "[bold cyan]Verifying code integrity against baseline: {}...[/bold cyan]", label
     )
     result = await client.verify(label=label)
     if result.get("ok"):
@@ -71,5 +68,5 @@ async def code_verify_cmd(
     else:
         console.print("[bold red]Integrity violation found.[/bold red]")
         for error in result.get("errors", []):
-            console.print(f"  [yellow]-[/yellow] {error}")
+            console.print("  [yellow]-[/yellow] {}", error)
         raise typer.Exit(code=1)

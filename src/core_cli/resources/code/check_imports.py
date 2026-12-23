@@ -10,17 +10,17 @@ from __future__ import annotations
 import logging
 
 import typer
-from rich.console import Console
+from rich.rule import Rule
 from rich.table import Table
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render, styled
 
 from .hub import app
 
 
 logger = logging.getLogger(__name__)
-console = Console()
 
 
 @app.command("check-imports")
@@ -38,7 +38,7 @@ async def check_imports_cmd(ctx: typer.Context) -> None:
     - code.imports.must_resolve
     - code.imports.no_stale_namespace
     """
-    console.rule("[bold cyan]Import Integrity Check[/bold cyan]")
+    console.show(Rule(render("[bold cyan]Import Integrity Check[/bold cyan]")))
     console.print("[dim]Scanning src/ for unresolvable imports (F821, F401)...[/dim]\n")
     client = CoreApiClient()
     result = await client.quality_imports()
@@ -48,7 +48,7 @@ async def check_imports_cmd(ctx: typer.Context) -> None:
     violations = result.get("violations", [])
     violation_count = len(violations)
     console.print(
-        f"[bold red]❌ {violation_count} unresolvable import(s) found.[/bold red]\n"
+        "[bold red]❌ {} unresolvable import(s) found.[/bold red]\n", violation_count
     )
     if violations:
         table = Table(
@@ -60,12 +60,12 @@ async def check_imports_cmd(ctx: typer.Context) -> None:
         table.add_column("Message", style="white", overflow="fold")
         for v in violations:
             table.add_row(
-                v.get("file", ""),
-                str(v.get("line", "")),
-                v.get("rule", ""),
-                v.get("message", ""),
+                styled(v.get("file", "")),
+                styled(v.get("line", "")),
+                styled(v.get("rule", "")),
+                styled(v.get("message", "")),
             )
-        console.print(table)
+        console.show(table)
     console.print(
         "\n[dim]Fix: Update stale import paths or remove unused imports.[/dim]"
     )

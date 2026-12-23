@@ -7,64 +7,76 @@ from datetime import datetime
 
 import httpx
 import typer
-from rich.console import Console
+from rich.text import Text
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, styled
 
 
-console = Console()
+def _print_parameter(name: str, value: object) -> None:
+    """A text of several lines, such as a patch, is shown line by line."""
+    if isinstance(value, str) and "\n" in value:
+        console.print("       {}:", name)
+        for line in value.removesuffix("\n").split("\n"):
+            console.print("       | {}", line)
+        if not value.endswith("\n"):
+            console.print("       [dim](no newline at the end)[/dim]")
+    else:
+        console.print("       {}: {}", name, value)
 
 
 def _print_detailed_info(p: dict) -> None:
-    console.print(f"\n[bold cyan]Proposal: {p['proposal_id']}[/bold cyan]\n")
-    console.print(f"[bold]Goal:[/bold] {p.get('goal', '')}")
-    console.print(f"[bold]Status:[/bold] {p['status']}")
-    console.print(f"[bold]Created:[/bold] {p['created_at']}")
-    console.print(f"[bold]Created By:[/bold] {p.get('created_by', '')}\n")
+    console.print("\n[bold cyan]Proposal: {}[/bold cyan]\n", p["proposal_id"])
+    console.print("[bold]Goal:[/bold] {}", p.get("goal", ""))
+    console.print("[bold]Status:[/bold] {}", p["status"])
+    console.print("[bold]Created:[/bold] {}", p["created_at"])
+    console.print("[bold]Created By:[/bold] {}\n", p.get("created_by", ""))
     risk = p.get("risk")
     if risk:
         console.print("[bold]Risk Assessment:[/bold]")
-        console.print(f"  Overall: {risk['overall_risk']}")
+        console.print("  Overall: {}", risk["overall_risk"])
         approval = "Yes" if p.get("approval_required") else "No"
-        console.print(f"  Approval Required: {approval}")
+        console.print("  Approval Required: {}", approval)
         for factor in risk.get("risk_factors", []):
-            console.print(f"    - {factor}")
+            console.print("    - {}", factor)
         console.print("")
     actions = p.get("actions", [])
-    console.print(f"[bold]Actions ({len(actions)}):[/bold]")
+    console.print("[bold]Actions ({}):[/bold]", len(actions))
     for a in sorted(actions, key=lambda x: x.get("order", 0)):
         ref = a.get("action_id") or a.get("flow_id") or "?"
-        console.print(f"  {a.get('order', 0) + 1}. {ref}")
+        console.print("  {}. {}", a.get("order", 0) + 1, ref)
         if a.get("parameters"):
-            console.print(f"     Parameters: {a['parameters']}")
+            console.print("     Parameters:")
+            for name, value in a["parameters"].items():
+                _print_parameter(name, value)
     scope = p.get("scope") or {}
     files = scope.get("files") or []
     modules = scope.get("modules") or []
     if files or modules:
         console.print("\n[bold]Scope:[/bold]")
         if files:
-            console.print(f"  Files: {len(files)}")
+            console.print("  Files: {}", len(files))
         if modules:
-            console.print(f"  Modules: {', '.join(modules)}")
+            console.print("  Modules: {}", ", ".join(modules))
     started = p.get("execution_started_at")
     completed = p.get("execution_completed_at")
     if started:
         console.print("\n[bold]Execution:[/bold]")
-        console.print(f"  Started: {started}")
+        console.print("  Started: {}", started)
         if completed:
             dur = (
                 datetime.fromisoformat(completed) - datetime.fromisoformat(started)
             ).total_seconds()
-            console.print(f"  Completed: {completed}")
-            console.print(f"  Duration: {dur}s")
+            console.print("  Completed: {}", completed)
+            console.print("  Duration: {}s", dur)
     failure_reason = p.get("failure_reason")
     if failure_reason:
-        console.print(f"\n[red]Failure Reason: {failure_reason}[/red]")
+        console.print("\n[red]Failure Reason: {}[/red]", failure_reason)
 
 
-def _mark(ok: object) -> str:
-    return "[green]yes[/green]" if ok else "[red]NO[/red]"
+def _mark(ok: object) -> Text:
+    return styled("yes", "green") if ok else styled("NO", "red")
 
 
 def _print_review(p: dict) -> None:
@@ -80,11 +92,11 @@ def _print_review(p: dict) -> None:
         )
         return
     console.print("\n[bold]Why it exists:[/bold]")
-    console.print(f"  Anchor: {prov.get('anchor_kind')}")
+    console.print("  Anchor: {}", prov.get("anchor_kind"))
     for ref in prov.get("anchor_refs") or []:
-        console.print(f"    {ref}")
-    console.print(f"  Problem owner: {prov.get('problem_owner')}")
-    console.print(f"  Written by: {prov.get('producer')}")
+        console.print("    {}", ref)
+    console.print("  Problem owner: {}", prov.get("problem_owner"))
+    console.print("  Written by: {}", prov.get("producer"))
 
     step_zero = constraints.get("step_zero") or {}
     retires = step_zero.get("retires")
@@ -93,28 +105,31 @@ def _print_review(p: dict) -> None:
         console.print("  nothing claimed")
     for row in retires or []:
         console.print(
-            f"  {_mark(row.get('verified'))}  {row.get('entry')} - {row.get('reason')}"
+            "  {}  {} - {}",
+            _mark(row.get("verified")),
+            row.get("entry"),
+            row.get("reason"),
         )
 
     results = p.get("validation_results") or {}
     if results:
         console.print("\n[bold]What CORE checked:[/bold]")
         for check, ok in sorted(results.items()):
-            console.print(f"  {_mark(ok)}  {check}")
+            console.print("  {}  {}", _mark(ok), check)
 
     look = step_zero.get("look_alikes") or {}
     if look:
         console.print("\n[bold]Similar existing code:[/bold]")
         status = look.get("status")
         if status == "unavailable":
-            console.print(f"  [yellow]not searched: {look.get('reason')}[/yellow]")
+            console.print("  [yellow]not searched: {}[/yellow]", look.get("reason"))
         elif status == "nothing_new":
             console.print("  no new public function or class")
         for sym in look.get("symbols") or []:
-            console.print(f"  {sym.get('file')}::{sym.get('symbol')}")
+            console.print("  {}::{}", sym.get("file"), sym.get("symbol"))
             for m in (sym.get("matches") or [])[:3]:
                 console.print(
-                    f"    {m.get('score')}  {m.get('file')}::{m.get('symbol')}"
+                    "    {}  {}::{}", m.get("score"), m.get("file"), m.get("symbol")
                 )
 
     decisions = step_zero.get("decisions") or {}
@@ -132,11 +147,11 @@ def _print_review(p: dict) -> None:
                 if cited is None and path in history
                 else ", ".join(cited or [])
             )
-            console.print(f"  {path}")
+            console.print("  {}", path)
             if named:
-                console.print(f"    mentioned in: {', '.join(named)}")
+                console.print("    mentioned in: {}", ", ".join(named))
             if cited_text:
-                console.print(f"    cited by past commits: {cited_text}")
+                console.print("    cited by past commits: {}", cited_text)
 
 
 def _typed_confirmation(proposal_id: str) -> bool:
@@ -161,19 +176,19 @@ def _typed_confirmation(proposal_id: str) -> bool:
 
 def _print_execution_summary(result: dict) -> None:
     if not result.get("ok") and "actions_executed" not in result:
-        console.print(f"Error: {result.get('error', 'Unknown error')}")
+        console.print("Error: {}", result.get("error", "Unknown error"))
         return
-    console.print(f"Actions executed: {result.get('actions_executed', 0)}")
-    console.print(f"Succeeded: {result.get('actions_succeeded', 0)}")
-    console.print(f"Failed: {result.get('actions_failed', 0)}")
-    console.print(f"Duration: {result.get('duration_sec', 0)}s\n")
+    console.print("Actions executed: {}", result.get("actions_executed", 0))
+    console.print("Succeeded: {}", result.get("actions_succeeded", 0))
+    console.print("Failed: {}", result.get("actions_failed", 0))
+    console.print("Duration: {}s\n", result.get("duration_sec", 0))
     console.print("[bold]Action Results:[/bold]")
     for action_id, res in result.get("action_results", {}).items():
-        mark = "[green]✓[/green]" if res["ok"] else "[red]✗[/red]"
-        console.print(f"  {mark} {action_id}: {res['duration_sec']}s")
+        mark = styled("✓", "green") if res["ok"] else styled("✗", "red")
+        console.print("  {} {}: {}s", mark, action_id, res["duration_sec"])
         if not res["ok"]:
             err = res.get("data", {}).get("error", "Unknown error")
-            console.print(f"      [red]{err}[/red]")
+            console.print("      [red]{}[/red]", err)
 
 
 @core_command(dangerous=False)
@@ -185,7 +200,7 @@ async def show_proposal(proposal_id: str = typer.Argument(...)) -> None:
         proposal = await client.get_proposal(proposal_id)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            console.print(f"[red]Proposal {proposal_id} not found.[/red]")
+            console.print("[red]Proposal {} not found.[/red]", proposal_id)
             raise typer.Exit(1) from exc
         raise
     _print_detailed_info(proposal)
@@ -213,7 +228,7 @@ async def approve_proposal(
         proposal = await client.get_proposal(proposal_id)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            console.print(f"[red]Proposal {proposal_id} not found.[/red]")
+            console.print("[red]Proposal {} not found.[/red]", proposal_id)
             raise typer.Exit(1) from exc
         raise
     _print_detailed_info(proposal)
@@ -227,20 +242,22 @@ async def approve_proposal(
     except httpx.HTTPStatusError as exc:
         status_code = exc.response.status_code
         if status_code == 404:
-            console.print(f"[red]Proposal {proposal_id} not found.[/red]")
+            console.print("[red]Proposal {} not found.[/red]", proposal_id)
             raise typer.Exit(1) from exc
         if status_code == 400:
             try:
                 detail = exc.response.json().get("detail", exc.response.text)
             except ValueError:
                 detail = exc.response.text
-            console.print(f"[red]{detail}[/red]")
+            console.print("[red]{}[/red]", detail)
             raise typer.Exit(1) from exc
         raise
 
     console.print(
-        f"[green]✅ Proposal {proposal_id} APPROVED by "
-        f"{response['approved_by']} under {response['approval_authority']}.[/green]"
+        "[green]✅ Proposal {} APPROVED by {} under {}.[/green]",
+        proposal_id,
+        response["approved_by"],
+        response["approval_authority"],
     )
 
 
@@ -260,10 +277,10 @@ async def execute_proposal(
     result = await client.execute_proposal(proposal_id, write=write)
     if result.get("ok"):
         console.print(
-            f"\n[bold green]✅ Execution Successful: {proposal_id}[/bold green]"
+            "\n[bold green]✅ Execution Successful: {}[/bold green]", proposal_id
         )
     else:
-        console.print(f"\n[bold red]❌ Execution Failed: {proposal_id}[/bold red]")
+        console.print("\n[bold red]❌ Execution Failed: {}[/bold red]", proposal_id)
     _print_execution_summary(result)
 
 
@@ -292,16 +309,16 @@ async def reject_proposal(
         )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            console.print(f"[red]Proposal {proposal_id} not found.[/red]")
+            console.print("[red]Proposal {} not found.[/red]", proposal_id)
             raise typer.Exit(1) from exc
         raise
 
-    console.print(f"[yellow]🚫 Proposal {response['proposal_id']} REJECTED.[/yellow]")
+    console.print("[yellow]🚫 Proposal {} REJECTED.[/yellow]", response["proposal_id"])
     revived_count = response.get("revived_count", 0)
     if revived_count > 0:
         console.print(
-            f"[cyan]   {revived_count} finding(s) moved to the governor "
-            f"inbox with your reason.[/cyan]"
+            "[cyan]   {} finding(s) moved to the governor inbox with your reason.[/cyan]",
+            revived_count,
         )
     if not_a_problem and response.get("disposition") != disposition:
         console.print(
@@ -311,6 +328,6 @@ async def reject_proposal(
         raise typer.Exit(1)
     for finding_id in response.get("suppressed_finding_ids", []):
         console.print(
-            f"[cyan]   Finding {finding_id} closed; it will not be reported "
-            f"again.[/cyan]"
+            "[cyan]   Finding {} closed; it will not be reported again.[/cyan]",
+            finding_id,
         )

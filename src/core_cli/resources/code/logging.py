@@ -1,14 +1,11 @@
 # src/cli/resources/code/logging.py
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("logging")
@@ -27,15 +24,15 @@ async def fix_logging_command(
     constitutional standard logging (LOG-001/LOG-003).
     """
     mode = "Applying" if write else "Analyzing"
-    console.print(f"[bold cyan]🪵  {mode} Logging Standards...[/bold cyan]")
+    console.print("[bold cyan]🪵  {} Logging Standards...[/bold cyan]", mode)
     client = CoreApiClient()
     initial = await client.run_fix("fix.logging", write=write)
     run_id = initial.get("run_id")
     if not run_id:
-        console.print(f"[red]fix.logging failed to dispatch: {initial}[/red]")
+        console.print("[red]fix.logging failed to dispatch: {}[/red]", initial)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
-        console.print(f"[red]fix.logging failed: {final.get('error') or final}[/red]")
+        console.print("[red]fix.logging failed: {}[/red]", final.get("error") or final)
         raise typer.Exit(1)
     console.print("[green]✓ fix.logging completed.[/green]")

@@ -21,16 +21,14 @@ from typing import Any
 
 import typer
 import yaml
-from rich.console import Console
 from rich.rule import Rule
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console, render, styled
 
 from . import app
 
-
-console = Console()
 
 _ENFORCEMENT_LEVELS = ("blocking", "reporting", "advisory")
 _RULES_OUTPUT = "rules/scout_inducted.json"
@@ -67,8 +65,8 @@ async def scout_project(
     # process's cwd, not the caller's, and silently analyze the wrong repo.
     path = path.resolve()
 
-    console.print(Rule("[bold cyan]Scout — Phase B: Rule Induction[/bold cyan]"))
-    console.print(f"[bold cyan]Target:[/bold cyan] {path}")
+    console.show(Rule(render("[bold cyan]Scout — Phase B: Rule Induction[/bold cyan]")))
+    console.print("[bold cyan]Target:[/bold cyan] {}", path)
 
     client = CoreApiClient()
     try:
@@ -78,9 +76,9 @@ async def scout_project(
 
         if isinstance(exc, httpx.HTTPStatusError):
             detail = exc.response.json().get("detail", str(exc))
-            console.print(f"[red]Scout failed: {detail}[/red]")
+            console.print("[red]Scout failed: {}[/red]", detail)
         else:
-            console.print(f"[red]Scout failed: {exc}[/red]")
+            console.print("[red]Scout failed: {}[/red]", exc)
         raise typer.Exit(1) from exc
 
     candidates: list[dict[str, Any]] = result.get("candidates", [])
@@ -88,8 +86,10 @@ async def scout_project(
     matched = result.get("matched", 0)
 
     console.print(
-        f"\n[cyan]Suggest[/cyan] — {candidate_count} candidate(s) received "
-        f"({matched} catalog-matched, {candidate_count - matched} declared-only)\n"
+        "\n[cyan]Suggest[/cyan] — {} candidate(s) received ({} catalog-matched, {} declared-only)\n",
+        candidate_count,
+        matched,
+        candidate_count - matched,
     )
 
     if not candidates:
@@ -118,23 +118,27 @@ async def scout_project(
         if write:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8")
-            console.print(f"[green]  ✅ Written: .intent/{output_rel}[/green]")
+            console.print("[green]  ✅ Written: .intent/{}[/green]", output_rel)
         else:
-            console.print(f"[dim]  [DRY RUN] would write: .intent/{output_rel}[/dim]")
+            console.print("[dim]  [DRY RUN] would write: .intent/{}[/dim]", output_rel)
 
     enforced = sum(1 for c in confirmed if c.get("enforcement_matched"))
     declared_only = len(confirmed) - enforced
 
     if not write:
         console.print(
-            f"\n[yellow]Dry run — {len(confirmed)} rule(s) would be written "
-            f"({enforced} enforced, {declared_only} declared-only). "
-            "Pass --write to apply.[/yellow]"
+            "\n[yellow]Dry run — {} rule(s) would be written ({} enforced, {} declared-only). Pass --write to apply.[/yellow]",
+            len(confirmed),
+            enforced,
+            declared_only,
         )
     else:
         console.print(
-            f"\n[green]✅ {len(confirmed)} rule(s) written to {target_intent} "
-            f"({enforced} enforced, {declared_only} declared-only)[/green]"
+            "\n[green]✅ {} rule(s) written to {} ({} enforced, {} declared-only)[/green]",
+            len(confirmed),
+            target_intent,
+            enforced,
+            declared_only,
         )
         console.print(
             "Next: run `core-admin code audit --offline` against this repo to enforce them."
@@ -151,7 +155,7 @@ def _run_confirm_loop(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     total = len(candidates)
 
     for idx, candidate in enumerate(candidates, start=1):
-        console.print(Rule(f"Rule {idx} / {total}"))
+        console.show(Rule(render("Rule {} / {}", idx, total)))
         _display_candidate(candidate)
 
         try:
@@ -186,7 +190,7 @@ def _run_confirm_loop(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
             candidate = {**candidate, "enforcement": new_level}
 
-        console.print(f"[green]  ↳ Accepted ({candidate['enforcement']}).[/green]")
+        console.print("[green]  ↳ Accepted ({}).[/green]", candidate["enforcement"])
         confirmed.append(candidate)
 
     return confirmed
@@ -206,14 +210,14 @@ def _display_candidate(candidate: dict[str, Any]) -> None:
     )
 
     console.print("  [bold underline]OBSERVATION[/bold underline]")
-    console.print(f"  [bold]ID:[/bold]          {rule_id}")
-    console.print(f"  [bold]Statement:[/bold]   {statement}")
-    console.print(f"  [bold]Enforcement:[/bold] [{color}]{enforcement}[/{color}]")
-    console.print(f"  [bold]Rationale:[/bold]   {rationale}")
+    console.print("  [bold]ID:[/bold]          {}", rule_id)
+    console.print("  [bold]Statement:[/bold]   {}", statement)
+    console.print("  [bold]Enforcement:[/bold] {}", styled(enforcement, color))
+    console.print("  [bold]Rationale:[/bold]   {}", rationale)
     if evidence:
-        console.print(f"  [bold]Evidence:[/bold]    {evidence}")
+        console.print("  [bold]Evidence:[/bold]    {}", evidence)
     if ramp:
-        console.print(f"  [bold]Ramp note:[/bold]   [yellow]{ramp}[/yellow]")
+        console.print("  [bold]Ramp note:[/bold]   [yellow]{}[/yellow]", ramp)
 
     console.print()
     console.print("  [bold underline]ENFORCEMENT[/bold underline]")
@@ -224,11 +228,13 @@ def _display_candidate(candidate: dict[str, Any]) -> None:
         applies = scope.get("applies_to", [])
         excludes = scope.get("excludes", [])
         console.print(
-            f"  [bold]Engine:[/bold]      {engine} {json.dumps(params, separators=(',', ':'))}"
+            "  [bold]Engine:[/bold]      {} {}",
+            engine,
+            json.dumps(params, separators=(",", ":")),
         )
-        console.print(f"  [bold]Scope:[/bold]       applies_to {applies}")
+        console.print("  [bold]Scope:[/bold]       applies_to {}", applies)
         if excludes:
-            console.print(f"               excludes   {excludes}")
+            console.print("               excludes   {}", excludes)
     else:
         console.print(
             "  [yellow]⚠  No catalog match — rule will be declared but not enforced.[/yellow]"

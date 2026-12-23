@@ -2,15 +2,12 @@
 from __future__ import annotations
 
 import typer
-from rich.console import Console
 
 from core_cli.client import CoreApiClient
 from core_cli.command import core_command
+from core_cli.output import console
 
 from .hub import app
-
-
-console = Console()
 
 
 @app.command("test")
@@ -23,10 +20,12 @@ async def test_command() -> None:
     initial = await client.quality_tests()
     run_id = initial.get("run_id")
     if not run_id:
-        console.print(f"[red]quality.tests failed to dispatch: {initial}[/red]")
+        console.print("[red]quality.tests failed to dispatch: {}[/red]", initial)
         raise typer.Exit(1)
     final = await client._poll_run(run_id)
     if final.get("status") != "completed":
-        console.print(f"[red]quality.tests failed: {final.get('error') or final}[/red]")
+        console.print(
+            "[red]quality.tests failed: {}[/red]", final.get("error") or final
+        )
         raise typer.Exit(1)
     console.print("[green]✓ tests completed.[/green]")
