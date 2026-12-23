@@ -120,6 +120,20 @@ async def test_list_proposals_full_ids() -> None:
     mock_client.list_proposals.assert_called_once_with(status=None, limit=5)
 
 
+async def test_list_prints_what_core_says_about_a_change(capsys) -> None:
+    """Also when nothing waits: an approved change may have failed."""
+    mock_client = _make_client()
+    mock_client.list_proposals.return_value = {
+        "proposals": [],
+        "notices": ["abc123 (Fix [x]), NOT carried out. What to do next: y"],
+    }
+    with patch(_LIST_CLIENT, return_value=mock_client):
+        await list_proposals.__wrapped__(status=None, limit=20, full_ids=False)
+    out = " ".join(capsys.readouterr().out.split())
+    assert "No proposals found." in out
+    assert "abc123 (Fix [x]), NOT carried out. What to do next: y" in out
+
+
 async def test_list_proposals_invalid_status_returns() -> None:
     mock_client = _make_client()
     mock_client.list_proposals.side_effect = _http_error(400, "Invalid status")
@@ -151,6 +165,18 @@ async def test_show_proposal_happy_path() -> None:
         await show_proposal.__wrapped__(proposal_id="abc123")
 
     mock_client.get_proposal.assert_called_once_with("abc123")
+
+
+async def test_show_prints_the_notice_once(capsys) -> None:
+    mock_client = _make_client()
+    proposal = {**_sample_proposal(), "notice": "can no longer run"}
+    mock_client.get_proposal.return_value = proposal
+    with patch(_MANAGE_CLIENT, return_value=mock_client):
+        await show_proposal.__wrapped__(proposal_id="abc123")
+        assert capsys.readouterr().out.count("can no longer run") == 1
+        proposal["failure_reason"] = "Actions failed: x. can no longer run"
+        await show_proposal.__wrapped__(proposal_id="abc123")
+        assert capsys.readouterr().out.count("can no longer run") == 1
 
 
 async def test_show_proposal_not_found() -> None:
@@ -229,6 +255,17 @@ async def test_approve_refused_without_a_terminal() -> None:
     assert exc_info.value.exit_code == 1
     prompt.assert_not_called()
     mock_client.approve_proposal.assert_not_called()
+
+
+async def test_approve_does_not_ask_when_the_change_can_no_longer_run(capsys) -> None:
+    mock_client = _make_client()
+    mock_client.get_proposal.return_value["notice"] = "It can no longer run."
+    with _terminal() as prompt, pytest.raises(typer.Exit) as exc_info:
+        await _approve(mock_client)
+    assert exc_info.value.exit_code == 1
+    prompt.assert_not_called()
+    mock_client.approve_proposal.assert_not_called()
+    assert "Not approved. It can no longer run." in capsys.readouterr().out
 
 
 async def test_approve_refused_when_the_typed_id_does_not_match() -> None:

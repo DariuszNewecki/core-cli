@@ -73,6 +73,10 @@ def _print_detailed_info(p: dict) -> None:
     failure_reason = p.get("failure_reason")
     if failure_reason:
         console.print("\n[red]Failure Reason: {}[/red]", failure_reason)
+    # What the user must know before anything else, unless the reason says it.
+    notice = p.get("notice")
+    if notice and notice not in (failure_reason or ""):
+        console.print("\n[yellow]⚠️  {}[/yellow]", notice)
 
 
 def _mark(ok: object) -> Text:
@@ -233,6 +237,10 @@ async def approve_proposal(
         raise
     _print_detailed_info(proposal)
     _print_review(proposal)
+    if proposal.get("notice"):
+        # It can no longer run, so CORE refuses it: do not ask for the id.
+        console.print("\n[red]Not approved. {}[/red]", proposal["notice"])
+        raise typer.Exit(1)
     if not _typed_confirmation(proposal["proposal_id"]):
         raise typer.Exit(1)
     try:
