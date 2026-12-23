@@ -86,3 +86,7 @@ async def list_proposals(
         console.print("[yellow]No proposals found.[/yellow]")
     else:
         console.show(_render_list_table(proposals, title, full_ids))
+    # A change that can no longer run, and what to do next. An older CORE
+    # sends none.
+    for notice in response.get("notices") or []:
+        console.print("[yellow]⚠️  {}[/yellow]", notice)
