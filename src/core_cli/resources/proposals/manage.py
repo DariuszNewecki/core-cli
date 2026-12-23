@@ -83,6 +83,17 @@ def _mark(ok: object) -> Text:
     return styled("yes", "green") if ok else styled("NO", "red")
 
 
+def _print_planner_reasons(reasons: list[dict]) -> None:
+    """Why CORE's planner chose this plan, for a proposal made from a goal."""
+    if not reasons:
+        return
+    console.print("\n[bold]The planner's reasons:[/bold]")
+    for reason in reasons:
+        console.print("  {}: {}", reason.get("chosen_action"), reason.get("rationale"))
+        for step in (reason.get("context") or {}).get("plan") or []:
+            console.print("    - {}: {}", step.get("action"), step.get("purpose"))
+
+
 def _print_review(p: dict) -> None:
     """The approver's view (CORE ADR-168 Amendment 2026-10-10 R3/R4): who
     wrote it and why, what it retires, what CORE checked, what resembles it,
@@ -101,6 +112,7 @@ def _print_review(p: dict) -> None:
         console.print("    {}", ref)
     console.print("  Problem owner: {}", prov.get("problem_owner"))
     console.print("  Written by: {}", prov.get("producer"))
+    _print_planner_reasons(p.get("planner_reasons") or [])
 
     step_zero = constraints.get("step_zero") or {}
     retires = step_zero.get("retires")

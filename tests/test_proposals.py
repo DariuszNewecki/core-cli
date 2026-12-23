@@ -179,6 +179,26 @@ async def test_show_prints_the_notice_once(capsys) -> None:
         assert capsys.readouterr().out.count("can no longer run") == 1
 
 
+async def test_show_prints_the_planners_reasons(capsys) -> None:
+    mock_client = _make_client()
+    mock_client.get_proposal.return_value = {
+        **_sample_proposal(),
+        "constitutional_constraints": {"provenance": {"anchor_refs": ["tidy up"]}},
+        "planner_reasons": [
+            {
+                "chosen_action": "Generated plan with 1 steps",
+                "rationale": "one file [x] is enough",
+                "context": {"plan": [{"action": "file.edit", "purpose": "Drop y"}]},
+            }
+        ],
+    }
+    with patch(_MANAGE_CLIENT, return_value=mock_client):
+        await show_proposal.__wrapped__(proposal_id="abc123")
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Generated plan with 1 steps: one file [x] is enough" in out
+    assert "- file.edit: Drop y" in out
+
+
 async def test_show_proposal_not_found() -> None:
     mock_client = _make_client()
     mock_client.get_proposal.side_effect = _http_error(404)
