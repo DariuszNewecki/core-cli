@@ -259,6 +259,10 @@ async def approve_proposal(
         response["approved_by"],
         response["approval_authority"],
     )
+    # CORE's word on what happens next, e.g. that work is paused and how to
+    # resume it. An older CORE sends none.
+    if response.get("notice"):
+        console.print("[yellow]⚠️  {}[/yellow]", response["notice"])
 
 
 @core_command(dangerous=True, confirmation=True)

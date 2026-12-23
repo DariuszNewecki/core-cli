@@ -206,6 +206,19 @@ async def test_approve_proposal_success() -> None:
     )
 
 
+async def test_approve_prints_the_notice_core_sends(capsys) -> None:
+    """The approval stands, but its work may be paused; CORE says so."""
+    mock_client = _make_client()
+    with _terminal():
+        await _approve(mock_client)
+    assert "PAUSED" not in capsys.readouterr().out
+    mock_client.approve_proposal.return_value["notice"] = "PAUSED: run make x [now]"
+    with _terminal():
+        await _approve(mock_client)
+    out = capsys.readouterr().out
+    assert "APPROVED" in out and "PAUSED: run make x [now]" in out
+
+
 async def test_approve_refused_without_a_terminal() -> None:
     """A session with no terminal (e.g. a model's shell) cannot approve."""
     mock_client = _make_client()
