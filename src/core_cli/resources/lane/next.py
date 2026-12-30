@@ -58,6 +58,20 @@ async def next_finding() -> None:
     if message:
         lines.append(render("\n{}", message))
 
+    # What CORE tried before its tries ran out. An older CORE does not send it.
+    outcome = finding.get("could_not_solve")
+    if outcome:
+        lines.append(
+            render(
+                "\n[bold red]Could not solve[/bold red] ({} tries)\n"
+                "[bold]Tried[/bold]        {}\n"
+                "[bold]Last reason[/bold]  {}",
+                outcome.get("attempts") or "unknown number of",
+                ", ".join(outcome.get("tried") or []) or "not recorded",
+                outcome.get("reason") or "not recorded",
+            )
+        )
+
     # #653 context bundle — why the rule exists + the remediation hint.
     if rule_info.get("in_registry") is False:
         lines.append(
