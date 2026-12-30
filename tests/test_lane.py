@@ -189,3 +189,41 @@ async def test_next_finding_non_404_propagates() -> None:
     with patch(_NEXT_CLIENT, return_value=mock_client):
         with pytest.raises(httpx.HTTPStatusError):
             await next_finding.__wrapped__()
+
+
+async def _shown(finding: dict, capsys: pytest.CaptureFixture[str]) -> str:
+    mock_client = _make_lane_client()
+    mock_client.lane.next_delegated.return_value = finding
+    with patch(_NEXT_CLIENT, return_value=mock_client):
+        await next_finding.__wrapped__()
+    return capsys.readouterr().out
+
+
+async def test_next_finding_says_could_not_solve(capsys) -> None:
+    finding = _sample_finding()
+    finding["could_not_solve"] = {
+        "attempts": 3,
+        "tried": ["fix.format", "fix.lint"],
+        "reason": "test failed: x[bold]",
+    }
+    out = await _shown(finding, capsys)
+    assert "Could not solve (3 tries)" in out
+    assert "fix.format, fix.lint" in out
+    assert "test failed: x[bold]" in out
+
+
+async def test_next_finding_with_nothing_recorded(capsys) -> None:
+    finding = _sample_finding()
+    finding["could_not_solve"] = {"attempts": None, "tried": [], "reason": ""}
+    out = await _shown(finding, capsys)
+    assert "Could not solve (unknown number of tries)" in out
+    assert out.count("not recorded") == 2
+
+
+async def test_next_finding_is_unchanged_without_the_field(capsys) -> None:
+    """An older CORE leaves the field out; a newer one may send null."""
+    without = await _shown(_sample_finding(), capsys)
+    with_null = await _shown({**_sample_finding(), "could_not_solve": None}, capsys)
+    assert without == with_null
+    assert "Could not solve" not in without
+    assert "Bare except hides exceptions." in without
